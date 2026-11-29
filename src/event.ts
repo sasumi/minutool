@@ -1,6 +1,59 @@
 import { findOne } from "./dom";
 
-const _EventBus = new EventTarget();
+type EventBusHandler = EventListenerOrEventListenerObject;
+
+interface EventBusEvent {
+    type: string;
+    detail?: any;
+}
+
+type EventBus = {
+    addEventListener: (type: string, handler: EventBusHandler) => void;
+    removeEventListener: (type: string, handler: EventBusHandler) => void;
+    dispatchEvent: (event: any) => boolean;
+};
+
+/**
+ * 小程序等非浏览器运行时没有 EventTarget，这里提供最小实现
+ */
+const createMemoryEventBus = (): EventBus => {
+    const listeners = new Map<string, EventBusHandler[]>();
+    const getList = (type: string) => listeners.get(type) || [];
+    return {
+        addEventListener: (type, handler) => {
+            const list = getList(type);
+            if (!list.includes(handler)) {
+                list.push(handler);
+                listeners.set(type, list);
+            }
+        },
+        removeEventListener: (type, handler) => {
+            listeners.set(
+                type,
+                getList(type).filter((item) => item !== handler),
+            );
+        },
+        dispatchEvent: (event: EventBusEvent) => {
+            getList(event.type)
+                .slice()
+                .forEach((handler) => {
+                    if (typeof handler === "function") {
+                        handler(event as any);
+                    } else {
+                        handler.handleEvent(event as any);
+                    }
+                });
+            return true;
+        },
+    };
+};
+
+const _EventBus: EventBus = typeof EventTarget !== "undefined" ? new EventTarget() : createMemoryEventBus();
+
+/** 兼容不支持 CustomEvent 的运行时 */
+const createEvent = (type: string, detail?: any) =>
+    (typeof CustomEvent !== "undefined" ? new CustomEvent(type, { detail }) : { type, detail }) as unknown as CustomEvent;
+
 const STR_SYM_MAP = new Map<string, symbol>();
 const SYM_STR_MAP = new Map<symbol, string>();
 
@@ -46,7 +99,7 @@ export const offEvent = (event: string | symbol, handler: EventListenerOrEventLi
  * @param detail 事件详情
  */
 export const dispatchEvent = <T = any>(event: string | symbol, detail?: T) => {
-    _EventBus.dispatchEvent(new CustomEvent(typeof event === "symbol" ? symbolToString(event) : event, { detail }));
+    _EventBus.dispatchEvent(createEvent(typeof event === "symbol" ? symbolToString(event) : event, detail));
 };
 
 /**

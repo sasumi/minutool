@@ -2,8 +2,8 @@
 // 常见DPI
 export const COMMON_DPI = 96;
 
-// 当前屏幕DPI
-export const SCREEN_DPI = window.devicePixelRatio * COMMON_DPI;
+// 当前屏幕DPI（小程序等无 window 的环境按 1 倍处理）
+export const SCREEN_DPI = (typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1) * COMMON_DPI;
 
 // 是否横屏
 export const isLandscape = () => window.innerWidth > window.innerHeight;
